@@ -1,0 +1,405 @@
+---
+title: Analisis Faktor Persaingan dan Strategi Harga terhadap Performa Bisnis Coffee
+  Chain di Indonesia
+author: "Safira Khoirulanisa Salsabila"
+date: "2026-12-26"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Industri coffee chain di Indonesia memiliki persaingan yang cukup ketat. Setiap brand harus menentukan strategi harga, memberikan promosi, menjaga kualitas pelayanan, dan mempertahankan pelanggan. Namun, strategi tersebut memiliki konsekuensi berbeda terhadap performa bisnis.
+
+Contohnya:
+
+- Diskon dapat meningkatkan jumlah cup yang terjual, tetapi mengurangi margin keuntungan.
+
+- Harga yang lebih tinggi mungkin menghasilkan pendapatan per cup lebih besar, tetapi dapat menekan volume penjualan.
+
+- Banyaknya kompetitor di sekitar outlet dapat meningkatkan tekanan persaingan.
+
+- Rating pelanggan belum tentu sejalan dengan tingkat penjualan.
+
+Permasalahan utama: Faktor apa saja yang berhubungan dengan performa penjualan dan margin operasional coffee chain di Indonesia?
+
+
+### Tujuan penelitian
+
+1. Membandingkan performa penjualan lima brand coffee chain.
+
+2. Menguji apakah terdapat perbedaan penjualan antarbrand.
+
+3. Menganalisis hubungan strategi harga dan diskon dengan volume penjualan.
+
+4. Menguji hubungan kepadatan kompetitor dengan performa penjualan.
+
+5. Mengidentifikasi faktor yang berhubungan dengan margin operasional.
+
+6. Menyusun rekomendasi strategi bisnis berdasarkan hasil analisis.
+
+
+### Rumusan Masalah
+
+| Kode | Pertanyaan Penelitian |
+| :--- | :--- |
+| RQ1 | Apakah rata-rata penjualan berbeda antarbrand? |
+| RQ2 | Apakah harga dan diskon berhubungan dengan volume penjualan? |
+| RQ3 | Apakah kepadatan kompetitor berhubungan dengan penjualan? |
+| RQ4 | Faktor apa yang paling berhubungan dengan margin operasional? |
+| RQ5 | Apakah faktor penentu penjualan berbeda antarbrand? |
+
+
+### Variabel Penelitian
+
+| Variabel | Peran | Keterangan |
+| :--- | :--- | :--- |
+| `daily_cups_sold` | Y1 | Jumlah cup terjual |
+| `outlet_operating_margin_estimate_pct` | Y2 | Estimasi margin operasional |
+| `coffee_brand` | X | Brand |
+| `net_discounted_price_idr` | X | Harga setelah diskon |
+| `discount_voucher_pct` | X | Persentase diskon |
+| `competitor_density_500m` | X | Jumlah kompetitor |
+| `customer_review_rating` | X | Rating pelanggan |
+| `store_format` | X | Format outlet |
+| `order_method` | X | Metode pemesanan |
+| `primary_customer_segment` | X | Segmen pelanggan |
+
+
+Notes: Y1 dan Y2 akan dianalisis dalam dua model terpisah. Jangan memasukkan `daily_revenue_estimate_idr` sebagai prediktor penjualan karena variabel pendapatan berkaitan secara matematis dengan harga dan volume penjualan.
+
+
+## **Install and Import Packages**
+```{r}
+packages <- c("tidyverse", "readr", "janitor", "psych", "car", "lmtest", "sandwich", "broom", "corrplot", "performance", "effectsize")
+
+new_packages <- packages[
+  !packages %in% installed.packages()[, "Package"]
+]
+
+if (length(new_packages) > 0) {
+  install.packages(new_packages)
+}
+
+# Load package
+invisible(lapply(packages, library, character.only = TRUE))
+```
+
+
+## **Import Dataset**
+```{r}
+df <- read.csv("D:/R/indonesia_coffee_chain_wars_enriched_2026.csv")
+
+# pemeriksaan data
+dim(df)
+names(df)
+glimpse(df)
+
+# melihat data awal
+head(df)
+
+# struktur dataset
+str(df)
+```
+
+Dataset berhasil dimuat ke dalam lingkungan R dengan total 13.000 observasi dan 26 variabel, yang masing-masing merepresentasikan catatan transaksi serta profil performa gerai kopi. Dari hasil pemeriksaan struktur data (glimpse dan str), terlihat bahwa variabel-variabel tersebut telah terbagi sesuai karakteristiknya, meliputi 11 variabel bertipe karakter (chr) seperti identitas gerai, brand, lokasi, format outlet, hingga metode pemesanan, serta 15 variabel kuantitatif yang terdiri dari 4 variabel bilangan bulat (int) seperti jumlah kompetitor dan volume penjualan harian (daily_cups_sold), dan 11 variabel numerik desimal (dbl/num) yang mencakup persentase diskon, rating pelanggan, harga bersih setelah diskon, estimasi pendapatan, hingga margin operasional. Berdasarkan pratinjau enam baris pertama data, seluruh informasi tersusun dengan rapi dan konsisten, di mana setiap barisnya memuat rincian transaksi seperti pada gerai Fore Coffee di Bali Badung dengan beragam format outlet seperti Mall Kiosk, Standalone Shophouse / Ruko, hingga Office Tower Lobby. Secara keseluruhan, kesesuaian tipe data dan kerapian struktur tabel ini menunjukkan bahwa dataset sudah siap untuk dilanjutkan ke tahap pembersihan data (data cleaning) maupun pemodelan statistik lebih lanjut.
+
+## **Data Preprocessing**
+```{r}
+# pemeriksaan missing values
+colSums(is.na(df))
+
+# pemeriksaan duplikasi
+sum(duplicated(df$store_transaction_id))
+```
+
+Pada tahap data preprocessing, dilakukan pemeriksaan kualitas data yang meliputi pengecekan nilai yang hilang (missing values) dan duplikasi data. Berdasarkan hasil fungsi colSums(is.na(df)), seluruh 26 variabel dalam dataset menunjukkan nilai 0, yang berarti tidak terdapat missing values pada setiap kolom sehingga seluruh informasi transaksi tercatat secara lengkap. Selanjutnya, hasil pemeriksaan duplikasi menggunakan sum(duplicated(df$store_transaction_id)) juga menghasilkan nilai 0, yang menandakan bahwa tidak ada ID transaksi yang tercatat ganda. Dengan bersihnya dataset dari nilai kosong maupun data duplikat, seluruh observasi dapat langsung digunakan tanpa perlu dilakukan imputasi atau penghapusan baris, sehingga data siap untuk dilanjutkan ke tahap eksplorasi dan analisis statistik berikutnya.
+
+```{r}
+# Pemeriksaan unique values
+sapply(df, function(x) length(unique(x)))
+
+# Konversi variabel kategorikal
+df <- df %>%
+  mutate(
+    coffee_brand = as.factor(coffee_brand),
+    city_location = as.factor(city_location),
+    store_format = as.factor(store_format),
+    order_method = as.factor(order_method),
+    primary_customer_segment =
+      as.factor(primary_customer_segment)
+  )
+
+# Pemeriksaan statistik deskriptif
+summary(df)
+```
+
+Berdasarkan hasil pemeriksaan nilai unik (unique values) dan konversi lima variabel kategorik utama menjadi tipe factor, seluruh struktur kategori dalam dataset telah terpetakan dengan jelas tanpa adanya anomali penulisan. Pada variabel coffee_brand, data mencakup lima merek kopi dengan distribusi terbanyak berasal dari Tomoro Coffee (4.011 observasi), diikuti oleh Kopi Kenangan (3.510), Fore Coffee (2.420), Point Coffee (1.709), dan Kopi Janji Jiwa (1.350). Dari sisi lokasi (city_location), transaksi tersebar di 16 kota dengan konsentrasi tertinggi di Jakarta Selatan (2.254), Jakarta Pusat (1.724), Surabaya (1.502), Bandung (1.391), Jakarta Barat (1.388), Tangerang Selatan (1.136), serta kota-kota lainnya sebanyak 3.605 observasi. Adapun format gerai (store_format) didominasi oleh Standalone Shophouse / Ruko (4.501) dan Mall Kiosk (3.613), sedangkan metode pemesanan (order_method) paling banyak dilakukan melalui Mobile App Pickup (5.908) dan Online Ojol Delivery (4.332) dibandingkan Dine-In POS Cashier (2.760). Segmen pelanggan utama (primary_customer_segment) juga didominasi oleh Office Corporate Workers (4.660) dan College Students & Gen Z (4.111).
+
+Sementara itu, dari ringkasan statistik variabel numerik terlihat bahwa rata-rata jumlah kompetitor dalam radius 500 meter (competitor_density_500m) berada di angka 5,13 gerai dengan rentang 0 hingga 14 gerai. Dari sisi penetapan harga dan promosi, rata-rata harga dasar (base_price_idr) adalah Rp20.226 (rentang Rp9.000–Rp38.000) dengan rata-rata diskon (discount_voucher_pct) sebesar 25,69% (rentang 0%–55%), sehingga menghasilkan rata-rata harga bersih setelah diskon (net_discounted_price_idr) sebesar Rp15.170. Performa penjualan harian (daily_cups_sold) menunjukkan rata-rata 576 cup per hari (median 550 cup, rentang 65–1.250 cup) dengan estimasi pendapatan harian (daily_revenue_estimate_idr) rata-rata Rp8.070.648 dan estimasi margin operasional (outlet_operating_margin_estimate_pct) rata-rata 29,51% (rentang 12,80%–45,00%). Selain itu, kepuasan pelanggan yang tercermin dari customer_review_rating tergolong sangat baik dengan rata-rata 4,52 dari skala 5,00, di mana sebagian besar gerai mencatat nilai rating tinggi dan konsisten.
+
+## **Exploratory Data Analysis (EDA)**
+
+```{r}
+# Statistik keseluruhan
+describe(df %>% select(daily_cups_sold, net_discounted_price_idr, discount_voucher_pct, 
+                       competitor_density_500m, customer_review_rating, outlet_operating_margin_estimate_pct))
+
+# Statistik berdasarkan brand
+brand_summary <- df %>%
+  group_by(coffee_brand) %>%
+  summarise(jumlah_data = n(), mean_cups = mean(daily_cups_sold), mean_revenue = mean(daily_revenue_estimate_idr),
+            mean_price = mean(net_discounted_price_idr), mean_margin = mean(outlet_operating_margin_estimate_pct),
+            mean_competitor = mean(competitor_density_500m), .groups = "drop")
+
+print(brand_summary)
+```
+
+Berdasarkan hasil statistik deskriptif keseluruhan dari 13.000 observasi, rata-rata penjualan harian (daily_cups_sold) tercatat sebesar 575,98 cup (SD = 216,87; median = 550 cup) dengan rentang yang cukup lebar antara 65 hingga 1.250 cup per hari. Rata-rata harga bersih setelah diskon (net_discounted_price_idr) berada di angka Rp15.170,14 (SD = Rp4.993,15; rentang Rp4.086–Rp31.746) yang didukung oleh pemberian diskon (discount_voucher_pct) rata-rata 25,69% (rentang 0%–55%). Dari sisi persaingan, kepadatan kompetitor dalam radius 500 meter (competitor_density_500m) rata-rata berjumlah 5,13 gerai (rentang 0–14 gerai). Sementara itu, kepuasan pelanggan (customer_review_rating) tergolong sangat baik dan konsisten dengan rata-rata 4,52 (SD = 0,42; rentang 3,0–5,0), dan rata-rata estimasi margin operasional gerai (outlet_operating_margin_estimate_pct) mencapai 29,51% (SD = 6,58%; rentang 12,8%–45,0%).
+
+Apabila ditinjau lebih lanjut berdasarkan merek kopi (coffee_brand), terlihat adanya perbedaan strategi harga dan performa yang cukup kontras di antara kelima brand tersebut. Tomoro Coffee mencatatkan volume penjualan tertinggi dengan rata-rata 798 cup/hari, yang tampaknya didorong oleh strategi harga bersih termurah yakni rata-rata Rp9.457, meskipun hal ini berkonsekuensi pada rata-rata margin operasional terendah sebesar 25,1%. Sebaliknya, Kopi Kenangan berhasil meraih estimasi pendapatan harian tertinggi (Rp9.853.852/hari) dengan rata-rata penjualan 583 cup/hari, harga Rp16.997, dan margin yang cukup sehat sebesar 30,8%. Di sisi lain, Fore Coffee menargetkan segmen harga tertinggi dengan rata-rata Rp20.841, menghasilkan volume penjualan 409 cup/hari dan pendapatan kedua tertinggi (Rp8.466.536/hari) dengan margin 26,8%. Sementara itu, Point Coffee (Rp16.103; 439 cup/hari) dan Kopi Janji Jiwa (Rp16.048; 370 cup/hari) justru menjadi dua merek dengan efisiensi margin operasional tertinggi, masing-masing sebesar 36,1% dan 35,9%, meskipun memiliki rata-rata pendapatan harian yang lebih rendah dibandingkan Kopi Kenangan dan Fore Coffee. Adapun dari sisi kepadatan kompetitor di sekitar gerai, kelima merek beroperasi pada tingkat persaingan lokal yang relatif seragam, yakni berkisar antara 5,07 hingga 5,20 kompetitor dalam radius 500 meter.
+
+
+### **Visualisasi Penjualan Antarbrand**
+```{r}
+ggplot(df, aes(x = coffee_brand, y = daily_cups_sold, fill = coffee_brand)) +
+  geom_boxplot(alpha = 0.8) +
+  labs(title = "Coffee Chain Sales Performance", subtitle = "Daily Cups Sold by Brand",
+       x = "Coffee Brand", y = "Daily Cups Sold") +
+  theme_minimal() +
+  theme(legend.position = "none", axis.text.x = element_text(angle = 25, hjust = 1))
+```
+
+Berdasarkan visualisasi boxplot penjualan harian (daily_cups_sold) antarbrand, terlihat perbedaan distribusi dan tingkat penjualan yang cukup jelas di antara kelima merek kopi. Tomoro Coffee menempati posisi tertinggi secara mencolok dengan nilai median berada di kisaran 800 cup per hari dan sebagian besar sebaran datanya (interquartile range) berada di atas brand lain, yakni sekitar 700 hingga 900 cup, bahkan mencatat outlier tertinggi mencapai 1.250 cup. Di posisi kedua terdapat Kopi Kenangan dengan median mendekati 600 cup per hari dan sebaran utama di rentang 500 hingga 680 cup, jauh melampaui tiga brand lainnya.
+
+Sementara itu, tiga merek lainnya menunjukkan tingkat penjualan yang relatif lebih rendah dan saling berdekatan: Point Coffee memiliki median sedikit di bawah 450 cup, diikuti oleh Fore Coffee di kisaran 410 cup, dan Kopi Janji Jiwa sebagai yang terendah dengan median di sekitar 370 cup per hari. Dari sisi variasi data, seluruh brand menunjukkan kemunculan beberapa nilai pencilan (outlier) di batas atas maupun batas bawah, yang menandakan adanya gerai-gerai tertentu dengan performa penjualan yang jauh di atas atau di bawah rata-rata umum masing-masing brand. Perbedaan posisi median dan minimnya tumpang tindih kotak (box) antara Tomoro Coffee, Kopi Kenangan, dan tiga merek lainnya ini memberikan indikasi awal yang kuat adanya perbedaan rata-rata penjualan antarbrand yang perlu dikonfirmasi lebih lanjut melalui uji ANOVA.
+
+### **Hubungan harga dan penjualan**
+```{r}
+ggplot(df, aes(x = net_discounted_price_idr, y = daily_cups_sold, color = coffee_brand)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Price vs Sales Volume", x = "Net Discounted Price (IDR)", y = "Daily Cups Sold", color = "Brand") +
+  theme_minimal()
+```
+
+Berdasarkan visualisasi scatter plot dan garis regresi linear (geom_smooth(method = "lm")) antara harga bersih setelah diskon (net_discounted_price_idr) dan volume penjualan harian (daily_cups_sold), terlihat adanya pola hubungan negatif yang konsisten pada seluruh merek kopi. Artinya, secara umum semakin tinggi harga jual bersih yang ditawarkan, maka cenderung semakin rendah pula jumlah cup yang terjual per hari, sejalan dengan prinsip dasar hukum permintaan.
+
+Apabila ditinjau lebih dekat berdasarkan segmen merek, Tomoro Coffee secara jelas mendominasi area harga terendah (terpusat di bawah Rp15.000) dengan volume penjualan tertinggi, sekaligus menunjukkan kemiringan garis tren negatif yang paling curam dibandingkan brand lainnya. Hal ini mengindikasikan bahwa konsumen Tomoro Coffee cenderung lebih sensitif terhadap perubahan harga. Sebaliknya, Fore Coffee menempati posisi paling kanan dengan rentang harga tertinggi (hingga di atas Rp30.000) dan garis tren yang lebih landai. Sementara itu, Kopi Kenangan, Point Coffee, dan Kopi Janji Jiwa saling tumpang tindih di rentang harga menengah (sekitar Rp10.000 hingga Rp25.000), namun Kopi Kenangan secara konsisten mempertahankan posisi garis penjualan di atas Point Coffee dan Kopi Janji Jiwa pada tingkat harga yang sama. Perbedaan tingkat kemiringan garis regresi antarbrand ini juga memberikan indikasi awal adanya potensi efek interaksi antara harga dan merek, yang relevan untuk diuji lebih lanjut dalam pemodelan regresi.
+
+### **Hubungan kompetitor dan penjualan**
+```{r}
+ggplot(df, aes(x = competitor_density_500m, y = daily_cups_sold)) +
+  geom_jitter(alpha = 0.2) +
+  geom_smooth(method = "lm", color = "red") +
+  labs(title = "Competitor Density vs Sales", x = "Number of Competitors", y = "Daily Cups Sold") +
+  theme_minimal()
+```
+
+Berdasarkan visualisasi jitter plot dan garis tren regresi linear (geom_smooth(method = "lm")) antara kepadatan kompetitor dalam radius 500 meter (competitor_density_500m) dan volume penjualan harian (daily_cups_sold), terlihat adanya hubungan positif yang sangat lemah. Garis merah regresi tampak hampir mendatar dengan sedikit kemiringan ke atas dari kisaran 550 cup (pada 0 kompetitor) menuju sekitar 625 cup (pada 14 kompetitor).
+
+Sebaran titik-titik observasi terlihat padat merata dari rentang 1 hingga 10 kompetitor dengan variasi penjualan yang sangat lebar (mulai dari di bawah 250 hingga mencapai 1.250 cup per hari) pada hampir setiap tingkat kepadatan. Hal ini mengindikasikan bahwa banyaknya jumlah kompetitor di sekitar gerai tidak secara otomatis menurunkan penjualan; justru sedikit tren positif ini dapat mengisyaratkan adanya efek aglomerasi, di mana lokasi dengan banyak kedai kopi biasanya merupakan pusat keramaian atau area dengan lalu lintas pelanggan yang tinggi, meskipun pengaruh linearnya secara visual tergolong kecil sehingga perlu diuji signifikansi statistiknya lebih lanjut melalui korelasi maupun regresi.
+
+
+## **Analisis korelasi**
+```{r}
+# 1. Pilih variabel numerik & rapikan nama labelnya (biar tidak kepanjangan di plot)
+numeric_data <- df %>%
+  select(
+    "Daily Cups" = daily_cups_sold,
+    "Net Price" = net_discounted_price_idr,
+    "Discount (%)" = discount_voucher_pct,
+    "Competitors (500m)" = competitor_density_500m,
+    "Review Rating" = customer_review_rating,
+    "Dwell Time" = dwell_time_minutes,
+    "Price Sensitivity" = customer_price_sensitivity_score,
+    "Cannibalization Risk" = cannibalization_risk_index,
+    "Operating Margin" = outlet_operating_margin_estimate_pct
+  )
+
+# 2. Hitung matriks korelasi
+cor_matrix <- cor(numeric_data, method = "spearman", use = "complete.obs")
+
+# 3. Visualisasi dengan ukuran teks & margin yang proporsional
+corrplot(
+  cor_matrix, method = "color", type = "upper",
+  diag = FALSE,                
+  addCoef.col = "black",       
+  number.cex = 0.7,            
+  tl.col = "black",            
+  tl.cex = 0.8,                
+  tl.srt = 45,                 
+  mar = c(0, 0, 2, 0),         
+  title = "Spearman Correlation Matrix"
+)
+```
+
+Berdasarkan matriks korelasi Spearman, terdapat hubungan monotonik negatif dengan kekuatan sedang hingga cukup kuat antara penjualan harian (Daily Cups) dan harga bersih (Net Price, r = -0,59). Artinya, semakin tinggi harga bersih, volume penjualan cenderung semakin rendah. Penjualan harian juga memiliki hubungan negatif dengan margin operasional (r = -0,50). Sementara itu, hubungan penjualan dengan jumlah kompetitor, rating pelanggan, dan waktu singgah terlihat lemah. Persentase diskon memiliki hubungan negatif paling kuat dengan margin operasional (r = -0,75). Hubungan ini menunjukkan keterkaitan antarvariabel, bukan bukti bahwa diskon secara langsung menyebabkan margin turun. Korelasi yang relatif tinggi antara kepadatan kompetitor dan risiko kanibalisasi (r = 0,79), serta antara harga bersih dan sensitivitas harga (r = -0,72), perlu diperhatikan ketika memilih prediktor dalam model regresi.
+
+## **Uji One-Way ANOVA**
+```{r}
+library(broom)
+library(knitr)
+
+# 1. Model & Tabel Hasil ANOVA
+model_anova <- aov(daily_cups_sold ~ coffee_brand, data = df)
+tidy(model_anova) %>%
+  kable(digits = 4, caption = "Hasil Uji ANOVA: Penjualan per Brand")
+
+# 2. Pemeriksaan Homogenitas Varians (Levene's Test)
+leveneTest(daily_cups_sold ~ coffee_brand, data = df) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Uji Homogenitas Varians (Levene's Test)")
+
+# 3. Pemeriksaan Normalitas Residual (Shapiro-Wilk Test, sampel 5000)
+set.seed(123) # Agar hasil sampel konsisten setiap kali di-run/knit
+res_sample <- sample(residuals(model_anova), 5000)
+shapiro.test(res_sample) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Uji Normalitas Residual (Shapiro-Wilk Test)")
+
+# 4. Post Hoc Tukey HSD
+TukeyHSD(model_anova) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Hasil Uji Lanjut Tukey HSD")
+```
+
+Uji One-Way ANOVA klasik menghasilkan F = 4496,088 dengan p < 0,05. Hasil ini memberikan indikasi bahwa rata-rata penjualan harian tidak sama pada seluruh brand. Namun, hasil tersebut belum dapat dijadikan dasar inferensi akhir karena uji Levene menunjukkan varians antarkelompok tidak homogen (p < 0,05). Selain itu, uji Shapiro-Wilk menghasilkan W = 0,9967 dengan p < 0,05. Dengan demikian, secara statistik residual tidak memenuhi asumsi normalitas, meskipun nilai W yang mendekati 1 menunjukkan penyimpangannya perlu dilihat lebih lanjut melalui Q-Q plot. Pada ukuran sampel besar, uji normalitas juga sensitif terhadap penyimpangan kecil.
+
+Uji Tukey HSD yang tercantum pada output lama sebaiknya tidak digunakan sebagai dasar kesimpulan pasangan karena prosedur tersebut mengasumsikan homogenitas varians. Analisis perlu dijalankan ulang menggunakan Welch ANOVA, kemudian Games-Howell untuk membandingkan pasangan brand. Angka selisih pasangan dan status signifikansi dari Tukey HSD di bawah ini karena itu bersifat sementara dan perlu diganti dengan hasil Games-Howell. Secara deskriptif, urutan rata-rata penjualan yang dilaporkan adalah Tomoro Coffee, Kopi Kenangan, Point Coffee, Fore Coffee, lalu Kopi Janji Jiwa.
+
+## **Multiple Linear Regression**
+```{r}
+# Model regresi
+model_sales <- lm(
+  daily_cups_sold ~
+    coffee_brand +
+    net_discounted_price_idr +
+    discount_voucher_pct +
+    competitor_density_500m +
+    customer_review_rating +
+    dwell_time_minutes +
+    store_format +
+    order_method +
+    primary_customer_segment,
+  data = df
+)
+
+# Hasil model
+summary(model_sales)
+
+# Koefisien regresi
+tidy(model_sales, conf.int = TRUE)
+
+# R-squared dan Adjusted R-squared
+glance(model_sales)
+```
+
+Model regresi linear berganda untuk penjualan harian signifikan secara simultan (F = 2418,681, p < 0,05) dengan Adjusted R-squared sebesar 0,7794. Artinya, model menjelaskan sekitar 77,94% variasi penjualan pada data yang dianalisis. Nilai ini menggambarkan kecocokan model terhadap data, bukan jaminan bahwa model memiliki kemampuan prediksi yang sama pada data baru.
+
+Dengan Fore Coffee sebagai kategori referensi, koefisien brand menunjukkan bahwa Tomoro Coffee memiliki penjualan terprediksi 227,68 cup/hari lebih tinggi, Kopi Kenangan 99,91 cup/hari lebih tinggi, sedangkan Point Coffee 77,19 cup/hari lebih rendah dan Kopi Janji Jiwa 144,60 cup/hari lebih rendah, dengan asumsi prediktor lain konstan. Harga bersih memiliki koefisien negatif sebesar -0,0160 dan signifikan. Secara skala, kenaikan Rp1.000 pada harga bersih berkaitan dengan penurunan penjualan terprediksi sekitar 16 cup/hari, setelah mengendalikan variabel lain.
+
+Koefisien diskon juga negatif (-2,94 cup untuk setiap kenaikan satu poin persentase) dan signifikan dalam spesifikasi ini. Hasil tersebut tidak boleh langsung ditafsirkan bahwa pemberian diskon menurunkan penjualan. Harga bersih dibentuk dari harga dasar dan diskon, sehingga memasukkan harga bersih dan persentase diskon secara bersamaan dapat menimbulkan keterkaitan matematis dan membuat interpretasi koefisien diskon bersifat kondisional. Karena itu, hasil perlu dibandingkan dengan spesifikasi alternatif yang tidak memasukkan kedua variabel tersebut secara bersamaan, disertai pemeriksaan VIF dan korelasi.
+
+Kepadatan kompetitor memiliki koefisien positif kecil (+0,95 cup per tambahan kompetitor) dan signifikan. Temuan ini menunjukkan hubungan positif setelah mengendalikan prediktor lain, tetapi belum cukup untuk menyimpulkan adanya efek aglomerasi karena faktor lokasi dan karakteristik pasar lain mungkin belum dikendalikan. Rating pelanggan (p = 0,835) dan waktu singgah (p = 0,159) tidak menunjukkan bukti hubungan linear yang signifikan dengan penjualan pada model ini.
+
+## **Regression Analysis untuk Operating Margin**
+```{r}
+library(broom)
+library(knitr)
+
+# 1. Estimasi model regresi margin operasional
+model_margin <- lm(
+  outlet_operating_margin_estimate_pct ~ coffee_brand + net_discounted_price_idr +
+    discount_voucher_pct + competitor_density_500m + customer_review_rating +
+    daily_cups_sold + store_format + order_method,
+  data = df
+)
+
+# 2. Tabel koefisien regresi beserta interval kepercayaan 95%
+tidy(model_margin, conf.int = TRUE) %>%
+  kable(digits = 4, caption = "Hasil Estimasi Regresi Margin Operasional")
+
+# 3. Tabel ringkasan kebaikan model (R-squared, F-stat, AIC, dll.)
+glance(model_margin) %>%
+  select(r.squared, adj.r.squared, sigma, statistic, p.value, AIC, BIC, nobs) %>%
+  kable(digits = 4, caption = "Ringkasan Model Regresi Margin Operasional")
+```
+
+Model regresi margin operasional signifikan secara simultan (F = 13.537,43, p < 0,05) dengan Adjusted R-squared sebesar 0,9398. Secara statistik, model menjelaskan 93,98% variasi margin pada data yang digunakan. Namun, nilai kecocokan yang sangat tinggi ini perlu diperiksa sebelum dianggap sebagai bukti bahwa prediktor benar-benar menjelaskan kondisi bisnis. Variabel `outlet_operating_margin_estimate_pct` mungkin dibentuk menggunakan komponen harga, diskon, penjualan, atau asumsi perhitungan lain yang juga masuk ke dalam model. Jika demikian, hubungan matematis antara variabel target dan prediktor dapat menghasilkan R-squared tinggi. Definisi dan rumus pembentukan margin perlu diverifikasi terlebih dahulu.
+
+Dengan Fore Coffee sebagai kategori referensi, Kopi Janji Jiwa memiliki estimasi margin 6,43 poin persentase lebih tinggi dan Point Coffee 5,53 poin persentase lebih tinggi, setelah mengendalikan variabel lain. Untuk format gerai, koefisien Mall Kiosk (-9,98 poin persentase) dan Office Tower Lobby (-7,95 poin persentase) menunjukkan estimasi margin lebih rendah dibanding Cloud Kitchen. Diskon memiliki koefisien negatif sekitar 0,35 poin persentase untuk setiap kenaikan satu poin persentase diskon. Kepadatan kompetitor dan rating juga memiliki koefisien negatif yang kecil. Harga bersih, volume penjualan harian, dan metode pemesanan dilaporkan tidak signifikan pada spesifikasi ini.
+
+Seluruh koefisien tersebut merupakan hubungan bersyarat dalam model, bukan bukti sebab-akibat. Sebelum menarik kesimpulan substantif, periksa apakah margin dihitung dari variabel prediktor atau turunannya. Jika terdapat tumpang tindih rumus, susun ulang model dengan prediktor yang tidak menjadi komponen langsung dari perhitungan margin.
+
+
+## **Uji asumsi dan diagnostik regresi**
+```{r}
+library(broom)
+library(knitr)
+
+# 1. Multikolinearitas (VIF)
+vif(model_sales) %>%
+  as.data.frame() %>%
+  kable(digits = 4, caption = "Uji Multikolinearitas (VIF)")
+
+# 2. Heteroskedastisitas (Breusch-Pagan Test)
+bptest(model_sales) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Uji Heteroskedastisitas (Breusch-Pagan)")
+
+# 3. Normalitas Residual (Q-Q Plot)
+qqnorm(residuals(model_sales), main = "Normal Q-Q Plot Residual")
+qqline(residuals(model_sales), col = "red", lwd = 2)
+
+# 4. Visualisasi Diagnostik (4-in-1)
+par(mfrow = c(2, 2))
+plot(model_sales)
+par(mfrow = c(1, 1))
+
+# 5. Robust Standard Error (HC3)
+coeftest(model_sales, vcov = vcovHC(model_sales, type = "HC3")) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Hasil Regresi dengan Robust SE (HC3)")
+```
+
+Diagnostik model regresi penjualan menunjukkan beberapa hal yang perlu diperhatikan. Nilai GVIF yang telah disesuaikan dilaporkan berada di bawah 5, dengan nilai tertinggi pada `net_discounted_price_idr` sebesar 2,5476. Berdasarkan ambang tersebut, belum terlihat indikasi multikolinearitas berat. Namun, VIF yang rendah tidak menghilangkan persoalan keterkaitan matematis antara harga bersih dan persentase diskon. Keduanya tetap perlu dievaluasi melalui spesifikasi model alternatif.
+
+Uji Breusch-Pagan menghasilkan statistik 124,8472 dengan p < 0,05. Dengan demikian, terdapat bukti heteroskedastisitas pada residual. Q-Q plot perlu dibaca sebagai pemeriksaan visual: kedekatan titik dengan garis diagonal tidak otomatis membuktikan normalitas sempurna, terutama pada bagian ekor distribusi. Plot diagnostik juga perlu diperiksa untuk pola lengkung, pencilan, dan observasi berpengaruh. Jangan menyatakan tidak ada observasi berpengaruh hanya berdasarkan tampilan plot; periksa nilai Cook's distance dan leverage secara eksplisit.
+
+Penggunaan Robust Standard Error HC3 sesuai untuk memperoleh standard error yang lebih tahan terhadap heteroskedastisitas. Hasil HC3 yang dilaporkan mempertahankan signifikansi beberapa koefisien, termasuk brand, harga bersih, diskon, dan kepadatan kompetitor. Namun, robust standard error tidak memperbaiki spesifikasi model, tidak mengatasi hubungan matematis antarvariabel, dan tidak mengubah koefisien regresi. Karena itu, kesimpulan mengenai diskon tetap harus dibatasi dan diuji melalui model alternatif.
+
+## **Analisis interaksi harga dan brand**
+```{r}
+library(broom)
+library(knitr)
+
+# 1. Estimasi model dengan interaksi brand dan harga
+model_interaction <- lm(
+  daily_cups_sold ~ coffee_brand * net_discounted_price_idr +
+    discount_voucher_pct + competitor_density_500m + customer_review_rating +
+    store_format + order_method + primary_customer_segment,
+  data = df
+)
+
+# 2. Tabel koefisien model interaksi
+tidy(model_interaction, conf.int = TRUE) %>%
+  kable(digits = 4, caption = "Hasil Estimasi Model Regresi dengan Interaksi (Brand × Harga)")
+
+# 3. Tabel ringkasan kebaikan model interaksi
+glance(model_interaction) %>%
+  select(r.squared, adj.r.squared, sigma, statistic, p.value, AIC, BIC, nobs) %>%
+  kable(digits = 4, caption = "Ringkasan Kebaikan Model Interaksi")
+
+# 4. Perbandingan model tanpa vs dengan interaksi (Uji F / ANOVA)
+anova(model_sales, model_interaction) %>%
+  tidy() %>%
+  kable(digits = 4, caption = "Perbandingan Model Tanpa vs Dengan Interaksi (ANOVA)")
+```
+
+Model yang memasukkan interaksi brand dan harga bersih memiliki Adjusted R-squared sebesar 0,7865, lebih tinggi dibanding model tanpa interaksi (0,7794). Uji perbandingan model menghasilkan F = 143,7531 dengan p < 0,05. Hasil ini menunjukkan bahwa penambahan interaksi meningkatkan kecocokan model secara statistik pada data yang dianalisis. Namun, keputusan mempertahankan interaksi juga perlu mempertimbangkan diagnostik model dan interpretasi koefisien.
+
+Koefisien utama harga bersih merepresentasikan kemiringan untuk brand referensi, yaitu Fore Coffee. Kemiringan untuk brand lain harus dihitung dengan menjumlahkan koefisien harga bersih dan koefisien interaksi brand terkait. Berdasarkan perhitungan yang dilaporkan, kenaikan harga Rp1.000 berkaitan dengan penurunan penjualan sekitar 10,8 cup/hari pada Fore Coffee, 28,8 cup/hari pada Tomoro Coffee, 16,6 cup/hari pada Kopi Kenangan, 16,1 cup/hari pada Point Coffee, dan 15,2 cup/hari pada Kopi Janji Jiwa. Angka ini merupakan kemiringan bersyarat model, bukan ukuran kausal sensitivitas konsumen.
+
+Dengan demikian, hubungan harga dan penjualan tampak berbeda antarbrand. Tomoro memiliki kemiringan negatif paling besar, sedangkan Fore paling kecil. Sebelum menyebut konsumen suatu brand lebih sensitif terhadap harga, pastikan interval kepercayaan atau uji signifikansi untuk kemiringan total tiap brand juga dihitung. Perbedaan signifikansi koefisien interaksi saja belum cukup untuk menyatakan bahwa seluruh kemiringan total berbeda secara signifikan. Selain itu, karena model juga memasukkan harga bersih dan diskon, interpretasi perlu mempertimbangkan keterkaitan matematis kedua variabel tersebut.
