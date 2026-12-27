@@ -60,6 +60,6 @@ Proyek ini bertujuan memahami bagaimana perbedaan merek, strategi harga, diskon,
 
 ## Tautan Terkait
 
-* **Laporan Lengkap (RPubs):** [Tambahkan link RPubs di sini]
-* **Artikel Blog (Medium):** [Tambahkan link Medium di sini]
+* **Laporan Lengkap (RPubs):** https://rpubs.com/safira_salsabila/analisis-strategi-harga-kopi-indonesia
+* **Artikel Blog (Medium):** https://medium.com/@reynisfjaralumaemuhammad/perang-harga-kopi-kekinian-siapa-yang-paling-untung-dan-siapa-yang-paling-sensitif-diskon-c67e5814969d?sharedUserId=reynisfjaralumaemuhammad
 * **Author:** Safira Khoirulanisa Salsabila
